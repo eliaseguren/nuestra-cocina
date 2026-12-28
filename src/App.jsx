@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ChefHat, Loader2, LogOut, RefreshCw } from 'lucide-react'
 import Header from './components/Header'
 import HomeView from './components/HomeView'
+import ImportRecipesModal from './components/ImportRecipesModal'
 import LoginScreen from './components/LoginScreen'
 import RecipeDetailView from './components/RecipeDetailView'
 import RecipeFormModal from './components/RecipeFormModal'
@@ -11,6 +12,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabaseClient'
 import {
   addShoppingItem,
   addShoppingItems,
+  calculateMacros,
   clearCheckedShoppingItems,
   createRecipe,
   deleteRecipe,
@@ -21,6 +23,7 @@ import {
   toggleShoppingItem,
   updateRecipe,
 } from './services/recipesService'
+import { normalizeRecipeTitle } from './utils/markdownRecipeParser'
 
 export default function App() {
   const [session, setSession] = useState(null)
@@ -40,6 +43,7 @@ export default function App() {
     open: false,
     recipe: null,
   })
+  const [importModalOpen, setImportModalOpen] = useState(false)
 
   const [toast, setToast] = useState(null)
   const toastTimerRef = useRef(null)
@@ -194,6 +198,133 @@ export default function App() {
       setActiveView('detail')
       showToast('¡Receta agregada a Nuestra Cocina!')
     }
+  }
+
+  async function handleImportRecipes(
+    recipesToImport,
+    { autoCalculateMacros = false, onProgress } = {},
+  ) {
+    if (!profile?.householdId) {
+      throw new Error('No se encontró el hogar del usuario.')
+    }
+
+    const existingByNorm = new Map()
+    for (const r of recipes) {
+      const norm = normalizeRecipeTitle(r.title)
+      if (norm && !existingByNorm.has(norm)) {
+        existingByNorm.set(norm, r)
+      }
+    }
+
+    const createdList = []
+    const updatedMap = new Map()
+    let skippedDuplicates = 0
+
+    for (let i = 0; i < recipesToImport.length; i += 1) {
+      const rec = recipesToImport[i]
+      onProgress?.({
+        current: i + 1,
+        total: recipesToImport.length,
+        title: rec.title,
+      })
+
+      const normTitle = normalizeRecipeTitle(rec.title)
+      const existingMatch = normTitle ? existingByNorm.get(normTitle) : null
+
+      // Defense-in-depth: never create a duplicate row if the title already exists
+      if (existingMatch && rec.duplicateAction !== 'update') {
+        skippedDuplicates += 1
+        continue
+      }
+
+      let payload = {
+        title: rec.title,
+        category: rec.category,
+        image_url: rec.image_url,
+        servings: rec.servings || 2,
+        prep_time_min: rec.prep_time_min,
+        tips: rec.tips,
+        kcal_per_serving: rec.kcal_per_serving,
+        protein_g: rec.protein_g,
+        carbs_g: rec.carbs_g,
+        fat_g: rec.fat_g,
+        ai_nutrition_note: rec.ai_nutrition_note,
+        ingredients: rec.ingredients || [],
+        steps: rec.steps || [],
+      }
+
+      if (
+        autoCalculateMacros &&
+        !payload.kcal_per_serving &&
+        payload.ingredients.length > 0
+      ) {
+        try {
+          const macros = await calculateMacros({
+            title: payload.title,
+            servings: payload.servings,
+            ingredients: payload.ingredients,
+          })
+          payload = {
+            ...payload,
+            kcal_per_serving: macros.kcal_per_serving ?? payload.kcal_per_serving,
+            protein_g: macros.protein_g ?? payload.protein_g,
+            carbs_g: macros.carbs_g ?? payload.carbs_g,
+            fat_g: macros.fat_g ?? payload.fat_g,
+            ai_nutrition_note:
+              macros.ai_nutrition_note || payload.ai_nutrition_note,
+          }
+        } catch {
+          // If AI macro calculation fails on one recipe, still import the recipe cleanly
+        }
+      }
+
+      if (existingMatch && rec.duplicateAction === 'update') {
+        const updated = await updateRecipe(existingMatch.id, payload)
+        updatedMap.set(updated.id, updated)
+        if (normTitle) existingByNorm.set(normTitle, updated)
+      } else {
+        const created = await createRecipe(payload, {
+          householdId: profile.householdId,
+          userId: session.user.id,
+        })
+        createdList.push(created)
+        if (normTitle) existingByNorm.set(normTitle, created)
+      }
+    }
+
+    setRecipes((prev) => {
+      const merged = prev.map((r) => updatedMap.get(r.id) || r)
+      return [...createdList.reverse(), ...merged]
+    })
+
+    const parts = []
+    if (createdList.length > 0) {
+      parts.push(
+        `${createdList.length} ${
+          createdList.length === 1 ? 'receta importada' : 'recetas importadas'
+        }`,
+      )
+    }
+    if (updatedMap.size > 0) {
+      parts.push(
+        `${updatedMap.size} ${
+          updatedMap.size === 1 ? 'actualizada' : 'actualizadas'
+        }`,
+      )
+    }
+    if (skippedDuplicates > 0) {
+      parts.push(
+        `${skippedDuplicates} ${
+          skippedDuplicates === 1 ? 'repetida omitida' : 'repetidas omitidas'
+        }`,
+      )
+    }
+
+    showToast(
+      parts.length > 0
+        ? `${parts.join(' · ')}.`
+        : 'No se importaron recetas nuevas (ya existían todas).',
+    )
   }
 
   async function handleDeleteRecipe(recipeId) {
@@ -396,6 +527,7 @@ export default function App() {
           pendingShoppingCount={pendingShoppingCount}
           onSelectRecipe={handleSelectRecipe}
           onNewRecipe={handleOpenNewRecipe}
+          onOpenImport={() => setImportModalOpen(true)}
           onOpenShoppingList={() => setActiveView('shopping')}
         />
       )}
@@ -405,6 +537,14 @@ export default function App() {
           recipe={formModalState.recipe}
           onClose={() => setFormModalState({ open: false, recipe: null })}
           onSave={handleSaveRecipe}
+        />
+      )}
+
+      {importModalOpen && (
+        <ImportRecipesModal
+          existingRecipes={recipes}
+          onClose={() => setImportModalOpen(false)}
+          onImportRecipes={handleImportRecipes}
         />
       )}
 

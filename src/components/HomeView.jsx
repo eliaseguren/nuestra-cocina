@@ -4,6 +4,7 @@ import {
   Plus,
   Search,
   ShoppingBasket,
+  Upload,
   UtensilsCrossed,
   X,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ export default function HomeView({
   pendingShoppingCount,
   onSelectRecipe,
   onNewRecipe,
+  onOpenImport,
   onOpenShoppingList,
 }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -68,21 +70,42 @@ export default function HomeView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:hidden">
+        <div className="hidden items-center gap-2 sm:flex">
+          <button
+            id="home-desktop-import-md"
+            type="button"
+            onClick={onOpenImport}
+            className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 shadow-xs ring-1 ring-stone-200/90 transition hover:bg-stone-100 hover:text-stone-900"
+          >
+            <Upload size={16} className="text-amber-700" />
+            Importar .md
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:hidden">
           <button
             id="home-mobile-new-recipe"
             type="button"
             onClick={onNewRecipe}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-amber-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
           >
             <Plus size={17} strokeWidth={2.4} />
-            Nueva receta
+            Nueva
+          </button>
+          <button
+            id="home-mobile-import-md"
+            type="button"
+            onClick={onOpenImport}
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-700 ring-1 ring-stone-200 transition hover:bg-stone-100"
+          >
+            <Upload size={15} className="text-amber-700" />
+            Importar .md
           </button>
           <button
             id="home-mobile-shopping-list"
             type="button"
             onClick={onOpenShoppingList}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 ring-1 ring-stone-200 transition hover:bg-stone-100"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-700 ring-1 ring-stone-200 transition hover:bg-stone-100"
           >
             <ShoppingBasket size={16} className="text-amber-700" />
             Compras
@@ -186,14 +209,24 @@ export default function HomeView({
             Agregá la primera receta para empezar a armar el menú compartido y
             calcular macros con IA.
           </p>
-          <button
-            type="button"
-            onClick={onNewRecipe}
-            className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
-          >
-            <Plus size={18} strokeWidth={2.3} />
-            Crear primera receta
-          </button>
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+            <button
+              type="button"
+              onClick={onNewRecipe}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700"
+            >
+              <Plus size={18} strokeWidth={2.3} />
+              Crear primera receta
+            </button>
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-stone-100 px-5 py-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-200/80"
+            >
+              <Upload size={16} className="text-amber-700" />
+              Importar desde .md
+            </button>
+          </div>
         </section>
       ) : (
         <section className="mx-auto mt-10 max-w-md rounded-3xl bg-white p-8 text-center shadow-xs ring-1 ring-stone-200/80">
