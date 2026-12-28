@@ -8,7 +8,7 @@ Reglas estrictas de formato:
 3. En "## Ingredientes", usá SIEMPRE el formato "cantidad unidad | nombre" (por ejemplo: "- 200 g | Pechuga de pollo", "- 1/2 taza | Avena", "- 2 u | Huevos", "- a gusto | Sal y pimienta").
 4. En "## Pasos", numerá cada paso (1., 2., 3.).
 5. Si la receta tiene foto/URL, ponela en "Imagen:"; si no tiene, dejá "Imagen:" vacío.
-6. Si conocés o estimás los macros por porción, completalos (solo números); si preferís calcularlos después en la app, dejá esos campos vacíos.
+6. SIEMPRE calculá y completá los macros estimados por porción (**Kcal**, **Proteína**, **Carbohidratos**, **Grasas** en números, nunca vacíos) y escribí una breve **Nota nutricional** (1-2 oraciones en español) basada en los ingredientes y porciones.
 7. Devolvé ÚNICAMENTE el bloque Markdown (sin texto extra antes ni después).
 
 Plantilla exacta a seguir por cada receta:
@@ -19,11 +19,11 @@ Plantilla exacta a seguir por cada receta:
 - **Porciones:** 2
 - **Tiempo:** 25 min
 - **Imagen:**
-- **Kcal:**
-- **Proteína:**
-- **Carbohidratos:**
-- **Grasas:**
-- **Nota nutricional:**
+- **Kcal:** 480
+- **Proteína:** 38
+- **Carbohidratos:** 42
+- **Grasas:** 16
+- **Nota nutricional:** Plato equilibrado y alto en proteína magra, ideal para recuperarse después de entrenar.
 
 ## Ingredientes
 - 300 g | Pechuga de pollo

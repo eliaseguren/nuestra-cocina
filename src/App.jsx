@@ -219,6 +219,8 @@ export default function App() {
     const createdList = []
     const updatedMap = new Map()
     let skippedDuplicates = 0
+    let macroErrorCount = 0
+    let lastMacroError = ''
 
     for (let i = 0; i < recipesToImport.length; i += 1) {
       const rec = recipesToImport[i]
@@ -273,8 +275,9 @@ export default function App() {
             ai_nutrition_note:
               macros.ai_nutrition_note || payload.ai_nutrition_note,
           }
-        } catch {
-          // If AI macro calculation fails on one recipe, still import the recipe cleanly
+        } catch (err) {
+          macroErrorCount += 1
+          lastMacroError = err?.message || 'Error en macro-agent'
         }
       }
 
@@ -320,11 +323,47 @@ export default function App() {
       )
     }
 
-    showToast(
-      parts.length > 0
-        ? `${parts.join(' · ')}.`
-        : 'No se importaron recetas nuevas (ya existían todas).',
-    )
+    if (macroErrorCount > 0) {
+      showToast(
+        `${parts.join(' · ')}. No se pudieron calcular macros en ${macroErrorCount}: ${lastMacroError}`,
+        'error',
+      )
+    } else {
+      showToast(
+        parts.length > 0
+          ? `${parts.join(' · ')}.`
+          : 'No se importaron recetas nuevas (ya existían todas).',
+      )
+    }
+  }
+
+  async function handleCalculateRecipeMacros(recipe) {
+    try {
+      const macros = await calculateMacros({
+        title: recipe.title,
+        servings: recipe.servings,
+        ingredients: recipe.ingredients || [],
+      })
+
+      const updated = await updateRecipe(recipe.id, {
+        ...recipe,
+        kcal_per_serving: macros.kcal_per_serving ?? recipe.kcal_per_serving,
+        protein_g: macros.protein_g ?? recipe.protein_g,
+        carbs_g: macros.carbs_g ?? recipe.carbs_g,
+        fat_g: macros.fat_g ?? recipe.fat_g,
+        ai_nutrition_note: macros.ai_nutrition_note || recipe.ai_nutrition_note,
+      })
+
+      setRecipes((prev) =>
+        prev.map((r) => (r.id === updated.id ? updated : r)),
+      )
+      showToast('Macros calculados y guardados con IA.')
+    } catch (err) {
+      showToast(
+        err?.message || 'No se pudieron calcular los macros con IA.',
+        'error',
+      )
+    }
   }
 
   async function handleDeleteRecipe(recipeId) {
@@ -519,6 +558,7 @@ export default function App() {
           onEdit={handleOpenEditRecipe}
           onDelete={handleDeleteRecipe}
           onSendToShoppingList={handleSendRecipeToShoppingList}
+          onCalculateMacros={handleCalculateRecipeMacros}
         />
       ) : (
         <HomeView

@@ -36,7 +36,7 @@ export default function ImportRecipesModal({
   const [loadedFileNames, setLoadedFileNames] = useState([])
   const [parsedRecipes, setParsedRecipes] = useState([])
   const [expandedIds, setExpandedIds] = useState(() => new Set())
-  const [autoCalculateMacros, setAutoCalculateMacros] = useState(false)
+  const [autoCalculateMacros, setAutoCalculateMacros] = useState(true)
   const [showPromptPreview, setShowPromptPreview] = useState(false)
   const [promptCopied, setPromptCopied] = useState(false)
   const [importing, setImporting] = useState(false)

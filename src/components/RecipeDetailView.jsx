@@ -31,12 +31,14 @@ export default function RecipeDetailView({
   onEdit,
   onDelete,
   onSendToShoppingList,
+  onCalculateMacros,
 }) {
   const baseServings = Number(recipe.servings) > 0 ? Number(recipe.servings) : 1
   const [servings, setServings] = useState(baseServings)
   const [checkedIngredients, setCheckedIngredients] = useState(() => new Set())
   const [checkedSteps, setCheckedSteps] = useState(() => new Set())
   const [sendingShopping, setSendingShopping] = useState(false)
+  const [calculatingMacros, setCalculatingMacros] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -258,12 +260,36 @@ export default function RecipeDetailView({
             </div>
           </div>
 
-          {/* Macros summary strip */}
-          {hasMacros && (
+          {/* Macros summary strip or 1-click AI calculation */}
+          {hasMacros ? (
             <div className="mt-5">
-              <p className="mb-2 text-xs font-semibold tracking-wider text-stone-400 uppercase">
-                Macros por porción
-              </p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold tracking-wider text-stone-400 uppercase">
+                  Macros por porción
+                </p>
+                {onCalculateMacros && scaledIngredients.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={calculatingMacros}
+                    onClick={async () => {
+                      setCalculatingMacros(true)
+                      try {
+                        await onCalculateMacros(recipe)
+                      } finally {
+                        setCalculatingMacros(false)
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 disabled:opacity-50"
+                  >
+                    {calculatingMacros ? (
+                      <Loader2 size={12} className="animate-spin text-amber-600" />
+                    ) : (
+                      <Sparkles size={12} className="text-amber-600" />
+                    )}
+                    {calculatingMacros ? 'Calculando...' : 'Recalcular con IA'}
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-2xl bg-amber-50/70 px-4 py-3 ring-1 ring-amber-200/70">
                   <span className="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
@@ -305,6 +331,47 @@ export default function RecipeDetailView({
                 </div>
               </div>
             </div>
+          ) : (
+            onCalculateMacros &&
+            scaledIngredients.length > 0 && (
+              <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-amber-50/70 p-4 ring-1 ring-amber-200/80 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-amber-950">
+                    Macros pendientes de calcular
+                  </p>
+                  <p className="text-xs text-amber-900/80">
+                    Calculá calorías, proteína, carbohidratos y grasas por porción
+                    con IA.
+                  </p>
+                </div>
+                <button
+                  id="detail-calculate-macros-button"
+                  type="button"
+                  disabled={calculatingMacros}
+                  onClick={async () => {
+                    setCalculatingMacros(true)
+                    try {
+                      await onCalculateMacros(recipe)
+                    } finally {
+                      setCalculatingMacros(false)
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-semibold text-amber-200 shadow-xs transition hover:bg-stone-800 disabled:opacity-60"
+                >
+                  {calculatingMacros ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin text-amber-300" />
+                      <span>Calculando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} className="text-amber-400" />
+                      <span>Calcular macros con IA</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )
           )}
         </div>
       </article>

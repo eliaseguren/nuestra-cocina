@@ -330,7 +330,7 @@ export async function deleteRecipe(recipeId) {
 }
 
 /**
- * Invokes the Supabase Edge Function `calculate-macros`.
+ * Invokes the Supabase Edge Function `macro-agent`.
  */
 export async function calculateMacros({ title, servings, ingredients }) {
   const formattedIngredients = (ingredients || [])
@@ -341,7 +341,7 @@ export async function calculateMacros({ title, servings, ingredients }) {
       unit: ing.unit?.trim() || '',
     }))
 
-  const { data, error } = await supabase.functions.invoke('calculate-macros', {
+  const { data, error } = await supabase.functions.invoke('macro-agent', {
     body: {
       title: title?.trim() || 'Receta sin título',
       servings: toNullableInt(servings) ?? 1,
@@ -350,22 +350,46 @@ export async function calculateMacros({ title, servings, ingredients }) {
   })
 
   if (error) {
+    let detailedMessage = error.message
+    if (error.context && typeof error.context.json === 'function') {
+      try {
+        const errBody = await error.context.json()
+        if (errBody?.error || errBody?.message) {
+          detailedMessage = errBody.error || errBody.message
+        }
+      } catch {
+        // Keep default Supabase error message if body isn't JSON
+      }
+    }
     throw new Error(
-      error.message || 'No se pudieron calcular los macros con IA.',
+      detailedMessage || 'No se pudieron calcular los macros con IA.',
     )
   }
 
-  if (!data || typeof data !== 'object') {
-    throw new Error('La función calculate-macros devolvió una respuesta vacía.')
+  const parsedData =
+    typeof data === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(data)
+          } catch {
+            return null
+          }
+        })()
+      : data
+
+  if (!parsedData || typeof parsedData !== 'object') {
+    throw new Error('La función macro-agent devolvió una respuesta vacía.')
   }
 
   return {
-    kcal_per_serving: toNullableInt(data.kcal_per_serving),
-    protein_g: toNullableNumber(data.protein_g),
-    carbs_g: toNullableNumber(data.carbs_g),
-    fat_g: toNullableNumber(data.fat_g),
+    kcal_per_serving: toNullableInt(parsedData.kcal_per_serving),
+    protein_g: toNullableNumber(parsedData.protein_g),
+    carbs_g: toNullableNumber(parsedData.carbs_g),
+    fat_g: toNullableNumber(parsedData.fat_g),
     ai_nutrition_note:
-      typeof data.ai_nutrition_note === 'string' ? data.ai_nutrition_note : '',
+      typeof parsedData.ai_nutrition_note === 'string'
+        ? parsedData.ai_nutrition_note
+        : '',
   }
 }
 
